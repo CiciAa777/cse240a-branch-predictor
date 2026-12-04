@@ -5,7 +5,9 @@
 //  Implement the various branch predictors below as      //
 //  described in the README                               //
 //========================================================//
+#include <limits.h>
 #include <stdio.h>
+#include <string.h>
 #include "predictor.h"
 
 //
@@ -33,23 +35,51 @@ int verbose;
 //      Predictor Data Structures     //
 //------------------------------------//
 
-//
-//TODO: Add your own Branch Predictor data structures here
-//
+static uint8_t *gshare_counters;
+static uint32_t gshare_history;
+static uint32_t gshare_mask;
 
 
 //------------------------------------//
 //        Predictor Functions         //
 //------------------------------------//
 
+// Train a two-bit counter without wrapping past either endpoint.
+static uint8_t
+update_counter(uint8_t counter, uint8_t outcome)
+{
+  if (outcome == TAKEN) {
+    return counter < ST ? counter + 1 : ST;
+  }
+  return counter > SN ? counter - 1 : SN;
+}
+
 // Initialize the predictor
 //
 void
 init_predictor()
 {
-  //
-  //TODO: Initialize Branch Predictor Data Structures
-  //
+  free(gshare_counters);
+  gshare_counters = NULL;
+
+  if (bpType == GSHARE) {
+    // History cannot exceed the PC width or the table-size shift width.
+    if (ghistoryBits < 0 || ghistoryBits > 32 ||
+        (unsigned int)ghistoryBits >= sizeof(size_t) * CHAR_BIT) {
+      fprintf(stderr, "Unsupported Gshare history length: %d\n", ghistoryBits);
+      exit(EXIT_FAILURE);
+    }
+
+    size_t entries = (size_t)1 << ghistoryBits;
+    gshare_mask = (uint32_t)(entries - 1);
+    gshare_history = 0;
+    gshare_counters = malloc(entries * sizeof(*gshare_counters));
+    if (gshare_counters == NULL) {
+      fprintf(stderr, "Unable to allocate Gshare prediction table\n");
+      exit(EXIT_FAILURE);
+    }
+    memset(gshare_counters, WN, entries * sizeof(*gshare_counters));
+  }
 }
 
 // Make a prediction for conditional branch instruction at PC 'pc'
@@ -59,17 +89,16 @@ init_predictor()
 uint8_t
 make_prediction(uint32_t pc)
 {
-  //
-  //TODO: Implement prediction scheme
-  //
-
   // Make a prediction based on the bpType
   switch (bpType) {
     case STATIC:
       return TAKEN;
     case GSHARE:
+      return gshare_counters[(pc ^ gshare_history) & gshare_mask] >= WT
+                 ? TAKEN : NOTTAKEN;
     case TOURNAMENT:
     case CUSTOM:
+      // TODO: Implement the remaining prediction schemes.
     default:
       break;
   }
@@ -85,7 +114,11 @@ make_prediction(uint32_t pc)
 void
 train_predictor(uint32_t pc, uint8_t outcome)
 {
-  //
-  //TODO: Implement Predictor training
-  //
+  if (bpType == GSHARE) {
+    // Train the entry used for prediction, before shifting in this outcome.
+    uint32_t index = (pc ^ gshare_history) & gshare_mask;
+    gshare_counters[index] = update_counter(gshare_counters[index], outcome);
+    gshare_history = ((gshare_history << 1) | outcome) & gshare_mask;
+  }
+  // TODO: Implement Tournament and Custom training.
 }
