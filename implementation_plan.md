@@ -12,7 +12,9 @@
 - Starter, Gshare, and Tournament build successfully in the course Docker image. Student information remains for the team to fill in.
 - Six small traces and `scripts/check_correctness.py` provide 24 passing checks, including chooser switching, unequal/zero history lengths, Gshare/static regressions, and invalid-configuration diagnostics. Instructor reference outputs are not provided in this repository.
 - After building, rerun checks from the repository root with `python scripts/check_correctness.py --docker-image prodromou87/ucsd_cse240a`.
-- Next: the general benchmark script, then Custom.
+- Evaluation is automated with `python -B scripts/benchmark.py --docker-image prodromou87/ucsd_cse240a`. The 12 runs cover all six supplied traces for both configurations, totaling 17,074,605 branches per configuration.
+- Full counts, rates, wall times, and trace hashes are saved in [results/baselines.csv](results/baselines.csv); definitions and aggregate results are in [results/baselines.txt](results/baselines.txt). The script was also checked against a tiny trace with hand-calculated error counts.
+- Next: Custom. Tournament wins on all six traces at the configurations below; `int_1` and `mm_2` have its highest remaining miss rates.
 
 Measured baselines (`--gshare:10` and `--tournament:10:10:10`). These are experiment settings; the working README specifies no required numeric baseline miss rate.
 
@@ -25,6 +27,9 @@ Measured baselines (`--gshare:10` and `--tournament:10:10:10`). These are experi
 | mm_1 | 13.104% | 1.987% |
 | mm_2 | 13.314% | 8.246% |
 | Unweighted mean across traces | **9.421%** | **4.455%** |
+| Branch-weighted overall rate | **10.319%** | **4.841%** |
+
+The unweighted mean gives each trace equal influence; the branch-weighted rate divides total mistakes by total branches. At these configurations, nominal counter/history state is 2,058 bits for Gshare and 16,394 bits for Tournament, excluding the C representation and configuration constants. Tournament uses more predictor state in this comparison.
 
 ## Implementation order
 
@@ -33,7 +38,7 @@ Measured baselines (`--gshare:10` and `--tournament:10:10:10`). These are experi
 - [x] **Add shared helpers:** implement saturating counters, history masks, and initialization.
 - [x] **Implement Gshare:** verify predictions against the small tests using `--verbose`.
 - [x] **Implement Tournament:** test local/global indexing, initial chooser preference, and chooser training.
-- [ ] **Automate evaluation:** add the scripts below; collect Gshare and Tournament results on all six supplied traces.
+- [x] **Automate evaluation:** add the scripts below; collect Gshare and Tournament results on all six supplied traces.
 - [ ] **Implement Custom:** start with the candidate below, calculate its storage, and tune one parameter at a time. Compare against both baselines across all traces.
 - [ ] **Finish:** fill in student information, rebuild cleanly, rerun correctness and performance checks, and write the team report with algorithms, bit accounting, configurations, and results.
 
@@ -82,6 +87,8 @@ Tune table sizes, history lengths, and hashing based on measured results. This c
 
 - `scripts/check_correctness.py`: run tiny traces with `--verbose`, separate prediction lines from final statistics, and compare predictions with hand-calculated expectations. Cover counter saturation, history masking, PC aliasing, and chooser behavior.
 - `scripts/benchmark.py`: use `bz2` to decompress traces, `subprocess` to run one fresh predictor process per trace/configuration, and `csv` to save configuration, branch count, incorrect count, miss rate, and runtime. Disable verbose output for benchmarks. Preserve per-trace results and state the averaging method.
+
+For other experiments, repeat `--scheme` and select a separate output file, for example: `python -B scripts/benchmark.py --docker-image prodromou87/ucsd_cse240a --scheme gshare:13 --scheme tournament:9:10:10 --output results/experiment.csv`. These are optional experiment settings, not confirmed grading configurations. Docker must be running and `src/predictor` must have been rebuilt after predictor changes. Timing includes Docker startup/input transport and excludes decompression.
 
 ## Submission
 
