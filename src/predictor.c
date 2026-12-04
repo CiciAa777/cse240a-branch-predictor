@@ -39,10 +39,32 @@ static uint8_t *gshare_counters;
 static uint32_t gshare_history;
 static uint32_t gshare_mask;
 
+static uint8_t *tournament_global_counters;
+static uint8_t *tournament_local_counters;
+// Choice states 0/1 select global; states 2/3 select local.
+static uint8_t *tournament_choice;
+static uint32_t *tournament_local_history;
+static uint32_t tournament_history;
+static uint32_t tournament_global_mask;
+static uint32_t tournament_local_mask;
+static uint32_t tournament_pc_mask;
+
 
 //------------------------------------//
 //        Predictor Functions         //
 //------------------------------------//
+
+// Check lengths before computing table sizes or history masks.
+static size_t
+table_entries(int bits, const char *description)
+{
+  if (bits < 0 || bits > 32 ||
+      (unsigned int)bits >= sizeof(size_t) * CHAR_BIT) {
+    fprintf(stderr, "Unsupported %s length: %d\n", description, bits);
+    exit(EXIT_FAILURE);
+  }
+  return (size_t)1 << bits;
+}
 
 // Train a two-bit counter without wrapping past either endpoint.
 static uint8_t
@@ -61,16 +83,17 @@ init_predictor()
 {
   free(gshare_counters);
   gshare_counters = NULL;
+  free(tournament_global_counters);
+  free(tournament_local_counters);
+  free(tournament_choice);
+  free(tournament_local_history);
+  tournament_global_counters = NULL;
+  tournament_local_counters = NULL;
+  tournament_choice = NULL;
+  tournament_local_history = NULL;
 
   if (bpType == GSHARE) {
-    // History cannot exceed the PC width or the table-size shift width.
-    if (ghistoryBits < 0 || ghistoryBits > 32 ||
-        (unsigned int)ghistoryBits >= sizeof(size_t) * CHAR_BIT) {
-      fprintf(stderr, "Unsupported Gshare history length: %d\n", ghistoryBits);
-      exit(EXIT_FAILURE);
-    }
-
-    size_t entries = (size_t)1 << ghistoryBits;
+    size_t entries = table_entries(ghistoryBits, "Gshare history");
     gshare_mask = (uint32_t)(entries - 1);
     gshare_history = 0;
     gshare_counters = malloc(entries * sizeof(*gshare_counters));
@@ -79,6 +102,28 @@ init_predictor()
       exit(EXIT_FAILURE);
     }
     memset(gshare_counters, WN, entries * sizeof(*gshare_counters));
+  } else if (bpType == TOURNAMENT) {
+    size_t global_entries = table_entries(ghistoryBits, "Tournament global history");
+    size_t local_entries = table_entries(lhistoryBits, "Tournament local history");
+    size_t pc_entries = table_entries(pcIndexBits, "Tournament PC index");
+    tournament_global_mask = (uint32_t)(global_entries - 1);
+    tournament_local_mask = (uint32_t)(local_entries - 1);
+    tournament_pc_mask = (uint32_t)(pc_entries - 1);
+    tournament_history = 0;
+
+    tournament_global_counters = malloc(global_entries);
+    tournament_local_counters = malloc(local_entries);
+    tournament_choice = malloc(global_entries);
+    tournament_local_history = calloc(pc_entries, sizeof(*tournament_local_history));
+    if (tournament_global_counters == NULL || tournament_local_counters == NULL ||
+        tournament_choice == NULL || tournament_local_history == NULL) {
+      fprintf(stderr, "Unable to allocate Tournament prediction tables\n");
+      exit(EXIT_FAILURE);
+    }
+    memset(tournament_global_counters, WN, global_entries);
+    memset(tournament_local_counters, WN, local_entries);
+    // WN = 1 is weakly global under the choice encoding above.
+    memset(tournament_choice, WN, global_entries);
   }
 }
 
@@ -96,9 +141,15 @@ make_prediction(uint32_t pc)
     case GSHARE:
       return gshare_counters[(pc ^ gshare_history) & gshare_mask] >= WT
                  ? TAKEN : NOTTAKEN;
-    case TOURNAMENT:
+    case TOURNAMENT: {
+      uint32_t local_index = tournament_local_history[pc & tournament_pc_mask];
+      uint8_t counter = tournament_choice[tournament_history] < WT
+                            ? tournament_global_counters[tournament_history]
+                            : tournament_local_counters[local_index];
+      return counter >= WT ? TAKEN : NOTTAKEN;
+    }
     case CUSTOM:
-      // TODO: Implement the remaining prediction schemes.
+      // TODO: Implement Custom prediction.
     default:
       break;
   }
@@ -119,6 +170,26 @@ train_predictor(uint32_t pc, uint8_t outcome)
     uint32_t index = (pc ^ gshare_history) & gshare_mask;
     gshare_counters[index] = update_counter(gshare_counters[index], outcome);
     gshare_history = ((gshare_history << 1) | outcome) & gshare_mask;
+  } else if (bpType == TOURNAMENT) {
+    uint32_t global_index = tournament_history;
+    uint32_t pc_index = pc & tournament_pc_mask;
+    uint32_t local_index = tournament_local_history[pc_index];
+    uint8_t global_prediction = tournament_global_counters[global_index] >= WT;
+    uint8_t local_prediction = tournament_local_counters[local_index] >= WT;
+
+    // Train choice from the original predictions, only on disagreement.
+    if (global_prediction != local_prediction) {
+      tournament_choice[global_index] = update_counter(
+          tournament_choice[global_index], local_prediction == outcome);
+    }
+    tournament_global_counters[global_index] = update_counter(
+        tournament_global_counters[global_index], outcome);
+    tournament_local_counters[local_index] = update_counter(
+        tournament_local_counters[local_index], outcome);
+
+    tournament_local_history[pc_index] =
+        ((local_index << 1) | outcome) & tournament_local_mask;
+    tournament_history = ((global_index << 1) | outcome) & tournament_global_mask;
   }
-  // TODO: Implement Tournament and Custom training.
+  // TODO: Implement Custom training.
 }

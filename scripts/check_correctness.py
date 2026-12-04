@@ -25,6 +25,23 @@ CASES = [
     ("--gshare:2", "mixed_pc.trace", "0011001001101110"),
     ("--gshare:0", "counter_switch.trace", "011111000011"),
     ("--static", "mixed_pc.trace", "1111111111111111"),
+    ("--tournament:0:0:0", "counter_switch.trace", "011111000011"),
+    ("--tournament:2:2:2", "always_taken.trace", "000111"),
+    ("--tournament:3:2:1", "always_not_taken.trace", "000000"),
+    ("--tournament:1:0:2", "alternating.trace", "00000101"),
+    ("--tournament:1:1:0", "alternating.trace", "00000101"),
+    ("--tournament:2:2:2", "mixed_pc.trace", "0000011001100001"),
+    # With g=0,l=1,p=1, choice first moves to local after branch 6,
+    # reaches strongly local after branch 8, returns to global after
+    # branch 17, and reaches strongly global after branch 20.
+    ("--tournament:0:1:1", "chooser_switch.trace", "00000001010110110111"),
+]
+
+INVALID_OPTIONS = [
+    "--gshare:-1", "--gshare:33",
+    "--tournament:-1:1:1", "--tournament:33:1:1",
+    "--tournament:1:-1:1", "--tournament:1:33:1",
+    "--tournament:1:1:-1", "--tournament:1:1:33",
 ]
 
 
@@ -72,15 +89,15 @@ def main():
         passed += 1
         print("PASS {} {}".format(option, filename), flush=True)
 
-    for bits in (-1, 33):
+    for option in INVALID_OPTIONS:
         result = subprocess.run(
-            command + ["--gshare:{}".format(bits)], input="0x1000 1\n",
+            command + [option], input="0x1000 1\n",
             capture_output=True, text=True, timeout=30,
         )
         assert result.returncode != 0, "invalid history length was accepted"
         assert not result.stdout and result.stderr, "expected diagnostic on stderr only"
         passed += 1
-        print("PASS reject history length {}".format(bits), flush=True)
+        print("PASS reject {}".format(option), flush=True)
 
     print("{} correctness checks passed.".format(passed))
 

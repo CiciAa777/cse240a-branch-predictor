@@ -5,25 +5,26 @@
 - Implement the predictors in `src/predictor.c`; keep the supplied driver, header, and output format.
 - Use C for predictor logic and Python for optional testing/benchmark scripts.
 - Docker Desktop can start now. Implementation does not depend on Docker; building and testing do. Check `docker info` before running containers. The README names `prodromou87/ucsd_cse240a` as the compatibility image.
+- After each completed step, verify the changes, commit them, and push to the team's repository.
 
 ## Progress
 
-- Starter and Gshare build successfully in the course Docker image. Gshare and shared counter logic are implemented; student information remains for the team to fill in.
-- Five small traces and `scripts/check_correctness.py` provide 11 passing checks, including a static-mode regression and invalid-history diagnostics.
+- Starter, Gshare, and Tournament build successfully in the course Docker image. Student information remains for the team to fill in.
+- Six small traces and `scripts/check_correctness.py` provide 24 passing checks, including chooser switching, unequal/zero history lengths, Gshare/static regressions, and invalid-configuration diagnostics. Instructor reference outputs are not provided in this repository.
 - After building, rerun checks from the repository root with `python scripts/check_correctness.py --docker-image prodromou87/ucsd_cse240a`.
-- Next implementation: Tournament. Custom and the general benchmark script remain to be implemented.
+- Next: the general benchmark script, then Custom.
 
-Measured Gshare baseline (`--gshare:10`):
+Measured baselines (`--gshare:10` and `--tournament:10:10:10`). These are experiment settings; the working README specifies no required numeric baseline miss rate.
 
-| Trace | Misprediction rate |
-|---|---:|
-| fp_1 | 1.220% |
-| fp_2 | 6.131% |
-| int_1 | 22.024% |
-| int_2 | 0.734% |
-| mm_1 | 13.104% |
-| mm_2 | 13.314% |
-| Unweighted mean across traces | **9.421%** |
+| Trace | Gshare miss rate | Tournament miss rate |
+|---|---:|---:|
+| fp_1 | 1.220% | 0.991% |
+| fp_2 | 6.131% | 3.317% |
+| int_1 | 22.024% | 11.779% |
+| int_2 | 0.734% | 0.410% |
+| mm_1 | 13.104% | 1.987% |
+| mm_2 | 13.314% | 8.246% |
+| Unweighted mean across traces | **9.421%** | **4.455%** |
 
 ## Implementation order
 
@@ -31,7 +32,7 @@ Measured Gshare baseline (`--gshare:10`):
 - [x] **Prepare small tests:** create `tests/*.trace` with always-taken, always-not-taken, alternating, and multiple-PC patterns. Hand-calculate expected predictions.
 - [x] **Add shared helpers:** implement saturating counters, history masks, and initialization.
 - [x] **Implement Gshare:** verify predictions against the small tests using `--verbose`.
-- [ ] **Implement Tournament:** test local/global indexing, initial chooser preference, and chooser training.
+- [x] **Implement Tournament:** test local/global indexing, initial chooser preference, and chooser training.
 - [ ] **Automate evaluation:** add the scripts below; collect Gshare and Tournament results on all six supplied traces.
 - [ ] **Implement Custom:** start with the candidate below, calculate its storage, and tune one parameter at a time. Compare against both baselines across all traces.
 - [ ] **Finish:** fill in student information, rebuild cleanly, rerun correctness and performance checks, and write the team report with algorithms, bit accounting, configurations, and results.
