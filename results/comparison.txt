@@ -1,6 +1,6 @@
 Branch Predictor Evaluation
 Execution: Docker image prodromou87/ucsd_cse240a
-Predictor binary SHA-256: a94449ebaf85ffac802bca14d8c92b0aaa28a702b648cbbdbce9d6a58e4b1ffa
+Predictor binary SHA-256: a5abf3ca8955830c9589834a49f5e50cedf48958c88531628db0551f974177bb
 Each trace/configuration starts a fresh predictor process; verbose output is disabled.
 CSV trace SHA-256 values identify the original input files (compressed when .bz2).
 Rates are calculated from integer counts, rather than rounded simulator output.
@@ -21,6 +21,6 @@ mm_2.bz2 | 2563897 | 13.314 | 8.246 | 6.716
 
 Overall
 Scheme | Mean miss % | Weighted miss % | Incorrect | Branches | Total elapsed seconds
-gshare:10 | 9.421 | 10.319 | 1762007 | 17074605 | 6.292
-tournament:10:10:10 | 4.455 | 4.841 | 826628 | 17074605 | 6.450
-custom | 3.359 | 3.794 | 647752 | 17074605 | 6.159
+gshare:10 | 9.421 | 10.319 | 1762007 | 17074605 | 6.277
+tournament:10:10:10 | 4.455 | 4.841 | 826628 | 17074605 | 6.156
+custom | 3.359 | 3.794 | 647752 | 17074605 | 6.613

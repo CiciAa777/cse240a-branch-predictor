@@ -11,11 +11,11 @@
 #include "predictor.h"
 
 //
-// TODO:Student Information
+// Student Information
 //
-const char *studentName = "NAME";
-const char *studentID   = "PID";
-const char *email       = "EMAIL";
+const char *studentName = "Xiyin Xu";
+const char *studentID   = "200280770";
+const char *email       = "xix015@ucsd.edu";
 
 //------------------------------------//
 //      Predictor Configuration       //

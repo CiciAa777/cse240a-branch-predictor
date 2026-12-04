@@ -1,0 +1,28 @@
+Final Code Validation
+
+Status: code checks passed; project report and Gradescope submission remain.
+Student information: all three fields are filled; no source TODOs remain.
+Predictor source SHA-256: b96d381ec68891d1cbfef37dc52668225f742089bf4160f9de719732a0d4efe2
+Predictor binary SHA-256: a5abf3ca8955830c9589834a49f5e50cedf48958c88531628db0551f974177bb
+Environment: prodromou87/ucsd_cse240a Docker image, GCC 5.4.0.
+Build: make clean followed by make, using the supplied C99 Makefile.
+Framework: main.c, predictor.h, and Makefile match the starter revision.
+Correctness: all 29 trace/configuration checks passed.
+Custom state: address/undefined-behavior sanitizer checks passed.
+Custom storage: 8196 bytes / 65568 bits, within the 65792-bit limit.
+Compatibility: --help, stdin input, uncompressed-file input, and output format passed.
+Evaluation: 18 runs on six supplied traces; 17074605 branches per predictor.
+Regression comparison: every branch count, mistake count, miss rate, and trace hash matches the previous evaluation.
+
+Unweighted mean misprediction rates:
+gshare:10: 9.421%
+tournament:10:10:10: 4.455%
+custom: 3.359%
+
+Remaining user deliverables:
+- Prepare/review the project report using current course guidelines.
+- Submit the report on Gradescope (one per team, if applicable).
+- Keep source code available if course staff request it.
+
+The local README.md requires a report. README.txt contains older source-submission instructions.
+Detailed current grading/report guidelines and instructor reference/hidden tests are not present in the repository.

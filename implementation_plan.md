@@ -9,13 +9,14 @@
 
 ## Progress
 
-- Static, Gshare, Tournament, and Custom build successfully in the course Docker image. Student information remains for the team to fill in.
+- Student information is filled in. Static, Gshare, Tournament, and Custom pass the final clean build with GCC 5.4.0 in the course Docker image.
 - Seven small traces and `scripts/check_correctness.py` provide 29 passing checks, including chooser switching, unequal/zero history lengths, Custom warm-up, Gshare/static regressions, and invalid-configuration diagnostics. Instructor reference outputs are not provided in this repository.
 - `tests/check_custom_state.c` passes with address and undefined-behavior sanitizers. It checks packed counters, chooser transitions, pre-update training, PC/history indexing, reset, and the actual storage budget.
 - After building, rerun checks from the repository root with `python scripts/check_correctness.py --docker-image prodromou87/ucsd_cse240a`.
 - Evaluation is automated with `python -B scripts/benchmark.py --docker-image prodromou87/ucsd_cse240a`. The default 18 runs cover all six supplied traces for all three dynamic predictors, totaling 17,074,605 branches per predictor.
 - Current counts, rates, wall times, and trace hashes are saved in [results/comparison.csv](results/comparison.csv); definitions and aggregate results are in [results/comparison.txt](results/comparison.txt). The earlier two-predictor results remain in `results/baselines.*`.
-- Custom beats both measured baselines on every supplied trace. The remaining step is student information and the team report; results on instructor-only traces are not available.
+- Custom beats both measured baselines on every supplied trace. Final validation reproduces all previous branch/error counts and passes help, stdin/file-input, output-format, sanitizer, and storage checks. See [results/final_check.txt](results/final_check.txt).
+- Code validation is complete. The remaining deliverables are the project report and Gradescope submission; results on instructor-only traces are not available.
 
 Measured comparison (`--gshare:10`, `--tournament:10:10:10`, and `--custom`). These are experiment settings; the working README specifies no required numeric baseline miss rate.
 
@@ -41,7 +42,10 @@ The unweighted mean gives each trace equal influence; the branch-weighted rate d
 - [x] **Implement Tournament:** test local/global indexing, initial chooser preference, and chooser training.
 - [x] **Automate evaluation:** add the scripts below; collect Gshare and Tournament results on all six supplied traces.
 - [x] **Implement Custom:** implement the local + Gshare hybrid below, calculate its storage, tune one factor at a time, and compare against both baselines across all traces.
-- [ ] **Finish:** fill in student information, rebuild cleanly, rerun correctness and performance checks, and write the team report with algorithms, bit accounting, configurations, and results.
+- [x] **Fill in student information:** name, student ID, and email are present in `src/predictor.c`.
+- [x] **Complete final code validation:** rebuild cleanly, rerun correctness/sanitizer/compatibility checks, and reproduce the full evaluation.
+- [ ] **Write and review the project report:** include algorithms, Custom bit accounting, experiment configurations, results, and references; follow the current course guidelines.
+- [ ] **Submit the report on Gradescope:** one report per team, if applicable. Keep source available if requested.
 
 ## Basic implementation logic
 
