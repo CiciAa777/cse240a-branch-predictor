@@ -9,27 +9,28 @@
 
 ## Progress
 
-- Starter, Gshare, and Tournament build successfully in the course Docker image. Student information remains for the team to fill in.
-- Six small traces and `scripts/check_correctness.py` provide 24 passing checks, including chooser switching, unequal/zero history lengths, Gshare/static regressions, and invalid-configuration diagnostics. Instructor reference outputs are not provided in this repository.
+- Static, Gshare, Tournament, and Custom build successfully in the course Docker image. Student information remains for the team to fill in.
+- Seven small traces and `scripts/check_correctness.py` provide 29 passing checks, including chooser switching, unequal/zero history lengths, Custom warm-up, Gshare/static regressions, and invalid-configuration diagnostics. Instructor reference outputs are not provided in this repository.
+- `tests/check_custom_state.c` passes with address and undefined-behavior sanitizers. It checks packed counters, chooser transitions, pre-update training, PC/history indexing, reset, and the actual storage budget.
 - After building, rerun checks from the repository root with `python scripts/check_correctness.py --docker-image prodromou87/ucsd_cse240a`.
-- Evaluation is automated with `python -B scripts/benchmark.py --docker-image prodromou87/ucsd_cse240a`. The 12 runs cover all six supplied traces for both configurations, totaling 17,074,605 branches per configuration.
-- Full counts, rates, wall times, and trace hashes are saved in [results/baselines.csv](results/baselines.csv); definitions and aggregate results are in [results/baselines.txt](results/baselines.txt). The script was also checked against a tiny trace with hand-calculated error counts.
-- Next: Custom. Tournament wins on all six traces at the configurations below; `int_1` and `mm_2` have its highest remaining miss rates.
+- Evaluation is automated with `python -B scripts/benchmark.py --docker-image prodromou87/ucsd_cse240a`. The default 18 runs cover all six supplied traces for all three dynamic predictors, totaling 17,074,605 branches per predictor.
+- Current counts, rates, wall times, and trace hashes are saved in [results/comparison.csv](results/comparison.csv); definitions and aggregate results are in [results/comparison.txt](results/comparison.txt). The earlier two-predictor results remain in `results/baselines.*`.
+- Custom beats both measured baselines on every supplied trace. The remaining step is student information and the team report; results on instructor-only traces are not available.
 
-Measured baselines (`--gshare:10` and `--tournament:10:10:10`). These are experiment settings; the working README specifies no required numeric baseline miss rate.
+Measured comparison (`--gshare:10`, `--tournament:10:10:10`, and `--custom`). These are experiment settings; the working README specifies no required numeric baseline miss rate.
 
-| Trace | Gshare miss rate | Tournament miss rate |
-|---|---:|---:|
-| fp_1 | 1.220% | 0.991% |
-| fp_2 | 6.131% | 3.317% |
-| int_1 | 22.024% | 11.779% |
-| int_2 | 0.734% | 0.410% |
-| mm_1 | 13.104% | 1.987% |
-| mm_2 | 13.314% | 8.246% |
-| Unweighted mean across traces | **9.421%** | **4.455%** |
-| Branch-weighted overall rate | **10.319%** | **4.841%** |
+| Trace | Gshare miss rate | Tournament miss rate | Custom miss rate |
+|---|---:|---:|---:|
+| fp_1 | 1.220% | 0.991% | 0.811% |
+| fp_2 | 6.131% | 3.317% | 0.220% |
+| int_1 | 22.024% | 11.779% | 10.772% |
+| int_2 | 0.734% | 0.410% | 0.277% |
+| mm_1 | 13.104% | 1.987% | 1.360% |
+| mm_2 | 13.314% | 8.246% | 6.716% |
+| Unweighted mean across traces | **9.421%** | **4.455%** | **3.359%** |
+| Branch-weighted overall rate | **10.319%** | **4.841%** | **3.794%** |
 
-The unweighted mean gives each trace equal influence; the branch-weighted rate divides total mistakes by total branches. At these configurations, nominal counter/history state is 2,058 bits for Gshare and 16,394 bits for Tournament, excluding the C representation and configuration constants. Tournament uses more predictor state in this comparison.
+The unweighted mean gives each trace equal influence; the branch-weighted rate divides total mistakes by total branches. Nominal counter/history state is 2,058 bits for Gshare and 16,394 bits for Tournament, excluding the C representation and configuration constants. Custom's actual C structure uses 65,568 bits, including unused history bits and padding. The configurations use different amounts of predictor state.
 
 ## Implementation order
 
@@ -39,7 +40,7 @@ The unweighted mean gives each trace equal influence; the branch-weighted rate d
 - [x] **Implement Gshare:** verify predictions against the small tests using `--verbose`.
 - [x] **Implement Tournament:** test local/global indexing, initial chooser preference, and chooser training.
 - [x] **Automate evaluation:** add the scripts below; collect Gshare and Tournament results on all six supplied traces.
-- [ ] **Implement Custom:** start with the candidate below, calculate its storage, and tune one parameter at a time. Compare against both baselines across all traces.
+- [x] **Implement Custom:** implement the local + Gshare hybrid below, calculate its storage, tune one factor at a time, and compare against both baselines across all traces.
 - [ ] **Finish:** fill in student information, rebuild cleanly, rerun correctness and performance checks, and write the team report with algorithms, bit accounting, configurations, and results.
 
 ## Basic implementation logic
@@ -77,16 +78,47 @@ Let `g = ghistoryBits`, `l = lhistoryBits`, and `p = pcIndexBits`.
 - Train both direction counters. When their original predictions disagree, move the chooser toward the correct component; otherwise leave it unchanged.
 - Update the selected local history and the global history.
 
-### Custom — initial candidate, subject to measurement
+### Custom — implemented local + Gshare hybrid
 
-Use two Gshare-style components with different history lengths and a PC-indexed two-bit chooser. Hash/fold each history into its table's index width. Predict using the selected component; train both components and move the chooser toward the correct one only on disagreement. Update histories last.
+- Global component: 13-bit global history and 8,192 two-bit Gshare counters, indexed by `(pc XOR global_history) & 8191`.
+- Local component: 2,048 per-PC histories, indexed by `pc & 2047`, retaining 12 outcomes each. The local history directly indexes 4,096 two-bit direction counters.
+- Chooser: 4,096 two-bit counters indexed by `pc & 4095`; states 0/1 select global and 2/3 select local. Initialize weakly global.
+- Predict using the chosen component. Train both components using the original histories and train the chooser only when the original predictions disagree. Update histories last.
+- All direction counters start weakly not taken; histories start at zero. Four two-bit counters are packed into each byte.
 
-Tune table sizes, history lengths, and hashing based on measured results. This candidate is not guaranteed to outperform the baselines. Keep all stored predictor state within **65,792 bits**, documenting `entries × bits per entry` for every table plus histories and metadata.
+Actual stored state, also documented and checked at compile time in `predictor.c`:
+
+| Structure | Stored bits |
+|---|---:|
+| 8,192 global counters, 2 bits each | 16,384 |
+| 2,048 local histories, full 16-bit C elements | 32,768 |
+| 4,096 local counters, 2 bits each | 8,192 |
+| 4,096 chooser counters, 2 bits each | 8,192 |
+| Global history, full 32-bit C element | 32 |
+| Total, including padding | **65,568** |
+
+This is **8,196 bytes**, below the **8,224-byte / 65,792-bit** limit. There are no persistent cached predictions or indices; sizes and masks are compile-time constants.
+
+Tuning retained the same table sizes, 13-bit global history, and PC-based chooser throughout:
+
+| Candidate | Local history | Local counter index | Mean miss rate | Saved results |
+|---|---:|---|---:|---|
+| Initial | 10 bits | PC XOR local history | 4.018% | `results/custom_initial.*` |
+| Longer local history | 12 bits | PC XOR local history | 4.062% | `results/custom_local12.*` |
+| Selected | 12 bits | Local history directly | **3.359%** | `results/comparison.*` |
+
+The final design uses the established idea of combining predictors: Scott McFarling, [Combining Branch Predictors (1993)](https://www.ece.ucdavis.edu/~akella/270W05/mcfarling93combining.pdf). The code, allocation, and experiments are this project's implementation. Tuning used the six visible traces; performance on additional workloads remains unmeasured.
 
 ## Helper scripts
 
 - `scripts/check_correctness.py`: run tiny traces with `--verbose`, separate prediction lines from final statistics, and compare predictions with hand-calculated expectations. Cover counter saturation, history masking, PC aliasing, and chooser behavior.
 - `scripts/benchmark.py`: use `bz2` to decompress traces, `subprocess` to run one fresh predictor process per trace/configuration, and `csv` to save configuration, branch count, incorrect count, miss rate, and runtime. Disable verbose output for benchmarks. Preserve per-trace results and state the averaging method.
+
+Run the custom state checks in Docker from the repository root (PowerShell):
+
+```powershell
+docker run --rm --network none --mount "type=bind,source=$($PWD.Path),target=/project,readonly" --workdir /project --entrypoint /bin/bash prodromou87/ucsd_cse240a -c "gcc -std=c99 -Werror -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer tests/check_custom_state.c -o /tmp/check_custom_state && /tmp/check_custom_state"
+```
 
 For other experiments, repeat `--scheme` and select a separate output file, for example: `python -B scripts/benchmark.py --docker-image prodromou87/ucsd_cse240a --scheme gshare:13 --scheme tournament:9:10:10 --output results/experiment.csv`. These are optional experiment settings, not confirmed grading configurations. Docker must be running and `src/predictor` must have been rebuilt after predictor changes. Timing includes Docker startup/input transport and excludes decompression.
 

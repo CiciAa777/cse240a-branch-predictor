@@ -19,7 +19,7 @@ import time
 from check_correctness import PROJECT_ROOT, predictor_command
 
 
-DEFAULT_SCHEMES = ["gshare:10", "tournament:10:10:10"]
+DEFAULT_SCHEMES = ["gshare:10", "tournament:10:10:10", "custom"]
 FIELDS = [
     "trace", "scheme", "branches", "incorrect",
     "misprediction_rate_pct", "elapsed_seconds", "trace_sha256",
@@ -112,7 +112,7 @@ def main():
                         help="configuration without leading --; repeat for several configurations")
     parser.add_argument("--trace", action="append", type=Path,
                         help=".bz2 or uncompressed trace; repeat to select files")
-    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "results" / "baselines.csv")
+    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "results" / "comparison.csv")
     parser.add_argument("--timeout", type=float, default=180, help="seconds per predictor run")
     args = parser.parse_args()
     if not math.isfinite(args.timeout) or args.timeout <= 0:

@@ -1,0 +1,24 @@
+Branch Predictor Evaluation
+Execution: Docker image prodromou87/ucsd_cse240a
+Predictor binary SHA-256: 5ca99a880d49708193613cab808a7d44dd75a0c483dcbcebdbfe1f45a0a9561d
+Each trace/configuration starts a fresh predictor process; verbose output is disabled.
+CSV trace SHA-256 values identify the original input files (compressed when .bz2).
+Rates are calculated from integer counts, rather than rounded simulator output.
+Unweighted mean: arithmetic mean of the per-trace percentages.
+Branch-weighted rate: 100 * total incorrect / total branches.
+Elapsed seconds include process/container startup and input transport; decompression is excluded.
+These wall times are not measurements of CPU predictor latency.
+One run per trace/configuration; no warm-up or discarded branches.
+
+Per-trace misprediction rates (%)
+Trace | Branches | custom
+fp_1.bz2 | 1546797 | 0.821
+fp_2.bz2 | 2422049 | 0.408
+int_1.bz2 | 3771697 | 12.510
+int_2.bz2 | 3755315 | 0.282
+mm_1.bz2 | 3014850 | 2.095
+mm_2.bz2 | 2563897 | 8.256
+
+Overall
+Scheme | Mean miss % | Weighted miss % | Incorrect | Branches | Total elapsed seconds
+custom | 4.062 | 4.567 | 779826 | 17074605 | 6.073

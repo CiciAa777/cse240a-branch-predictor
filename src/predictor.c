@@ -49,6 +49,43 @@ static uint32_t tournament_global_mask;
 static uint32_t tournament_local_mask;
 static uint32_t tournament_pc_mask;
 
+// Custom: combine local prediction with Gshare and a per-PC chooser.
+// Algorithm background: Scott McFarling, Combining Branch Predictors (1993),
+// https://www.ece.ucdavis.edu/~akella/270W05/mcfarling93combining.pdf
+// The implementation and allocation below are specific to this project.
+//
+// Actual stored state, including unused bits within the C history types:
+//   global counters: 8192 * 2 bits = 16384 bits (packed)
+//   local histories: 2048 * 16 bits = 32768 bits (12 useful bits each)
+//   local counters:  4096 * 2 bits =  8192 bits (packed)
+//   choice counters: 4096 * 2 bits =  8192 bits (packed)
+//   global history:    1 * 32 bits =    32 bits (13 useful bits)
+//   total: 65568 bits = 8196 bytes, including structure padding.
+// There are no saved prediction indices, heap allocations, or other mutable
+// Custom state. Masks and sizes are compile-time constants.
+#define CUSTOM_GLOBAL_BITS 13
+#define CUSTOM_LOCAL_BITS  12
+#define CUSTOM_PC_BITS     11
+#define CUSTOM_PATTERN_BITS 12
+#define CUSTOM_CHOICE_BITS 12
+#define CUSTOM_GLOBAL_MASK ((1u << CUSTOM_GLOBAL_BITS) - 1)
+#define CUSTOM_LOCAL_MASK  ((1u << CUSTOM_LOCAL_BITS) - 1)
+#define CUSTOM_PC_MASK     ((1u << CUSTOM_PC_BITS) - 1)
+#define CUSTOM_PATTERN_MASK ((1u << CUSTOM_PATTERN_BITS) - 1)
+#define CUSTOM_CHOICE_MASK ((1u << CUSTOM_CHOICE_BITS) - 1)
+
+struct custom_state {
+  uint32_t global_history;
+  uint16_t local_history[1u << CUSTOM_PC_BITS];
+  uint8_t global_counters[(1u << CUSTOM_GLOBAL_BITS) / 4];
+  uint8_t local_counters[(1u << CUSTOM_PATTERN_BITS) / 4];
+  // As in Tournament, choice states 0/1 select global and 2/3 select local.
+  uint8_t choice[(1u << CUSTOM_CHOICE_BITS) / 4];
+};
+static struct custom_state custom;
+typedef char custom_state_must_fit_budget[
+    sizeof(struct custom_state) * CHAR_BIT <= 64 * 1024 + 256 ? 1 : -1];
+
 
 //------------------------------------//
 //        Predictor Functions         //
@@ -74,6 +111,21 @@ update_counter(uint8_t counter, uint8_t outcome)
     return counter < ST ? counter + 1 : ST;
   }
   return counter > SN ? counter - 1 : SN;
+}
+
+// Four independent two-bit counters occupy each byte, low counter first.
+static uint8_t
+packed_counter(const uint8_t *table, uint32_t index)
+{
+  return (table[index >> 2] >> ((index & 3u) * 2)) & 3u;
+}
+
+static void
+train_packed_counter(uint8_t *table, uint32_t index, uint8_t outcome)
+{
+  unsigned int shift = (index & 3u) * 2;
+  uint8_t counter = update_counter(packed_counter(table, index), outcome);
+  table[index >> 2] = (table[index >> 2] & ~(3u << shift)) | (counter << shift);
 }
 
 // Initialize the predictor
@@ -124,6 +176,12 @@ init_predictor()
     memset(tournament_local_counters, WN, local_entries);
     // WN = 1 is weakly global under the choice encoding above.
     memset(tournament_choice, WN, global_entries);
+  } else if (bpType == CUSTOM) {
+    memset(&custom, 0, sizeof(custom));
+    // 0x55 = 01 01 01 01: all four counters start weakly not taken/global.
+    memset(custom.global_counters, 0x55, sizeof(custom.global_counters));
+    memset(custom.local_counters, 0x55, sizeof(custom.local_counters));
+    memset(custom.choice, 0x55, sizeof(custom.choice));
   }
 }
 
@@ -148,8 +206,16 @@ make_prediction(uint32_t pc)
                             : tournament_local_counters[local_index];
       return counter >= WT ? TAKEN : NOTTAKEN;
     }
-    case CUSTOM:
-      // TODO: Implement Custom prediction.
+    case CUSTOM: {
+      uint32_t global_index = (pc ^ custom.global_history) & CUSTOM_GLOBAL_MASK;
+      uint32_t history = custom.local_history[pc & CUSTOM_PC_MASK];
+      // Share local counters by outcome pattern, as in Tournament.
+      uint32_t local_index = history & CUSTOM_PATTERN_MASK;
+      uint8_t counter = packed_counter(custom.choice, pc & CUSTOM_CHOICE_MASK) < WT
+                            ? packed_counter(custom.global_counters, global_index)
+                            : packed_counter(custom.local_counters, local_index);
+      return counter >= WT ? TAKEN : NOTTAKEN;
+    }
     default:
       break;
   }
@@ -190,6 +256,22 @@ train_predictor(uint32_t pc, uint8_t outcome)
     tournament_local_history[pc_index] =
         ((local_index << 1) | outcome) & tournament_local_mask;
     tournament_history = ((global_index << 1) | outcome) & tournament_global_mask;
+  } else if (bpType == CUSTOM) {
+    uint32_t global_index = (pc ^ custom.global_history) & CUSTOM_GLOBAL_MASK;
+    uint32_t pc_index = pc & CUSTOM_PC_MASK;
+    uint32_t history = custom.local_history[pc_index];
+    uint32_t local_index = history & CUSTOM_PATTERN_MASK;
+    uint32_t choice_index = pc & CUSTOM_CHOICE_MASK;
+    uint8_t global_prediction = packed_counter(custom.global_counters, global_index) >= WT;
+    uint8_t local_prediction = packed_counter(custom.local_counters, local_index) >= WT;
+
+    if (global_prediction != local_prediction) {
+      train_packed_counter(custom.choice, choice_index, local_prediction == outcome);
+    }
+    train_packed_counter(custom.global_counters, global_index, outcome);
+    train_packed_counter(custom.local_counters, local_index, outcome);
+    custom.local_history[pc_index] = ((history << 1) | outcome) & CUSTOM_LOCAL_MASK;
+    custom.global_history =
+        ((custom.global_history << 1) | outcome) & CUSTOM_GLOBAL_MASK;
   }
-  // TODO: Implement Custom training.
 }

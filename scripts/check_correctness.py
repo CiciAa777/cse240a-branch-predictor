@@ -35,6 +35,13 @@ CASES = [
     # reaches strongly local after branch 8, returns to global after
     # branch 17, and reaches strongly global after branch 20.
     ("--tournament:0:1:1", "chooser_switch.trace", "00000001010110110111"),
+    ("--custom", "always_not_taken.trace", "000000"),
+    ("--custom", "always_taken.trace", "000000"),
+    ("--custom", "alternating.trace", "00000000"),
+    ("--custom", "counter_switch.trace", "000000000000"),
+    # Local history fills first. After branch 14, the chooser selects local.
+    # The first NT uses warmed counters; subsequent transitions are cold.
+    ("--custom", "custom_warmup.trace", "0" * 14 + "1" * 7 + "0" * 10),
 ]
 
 INVALID_OPTIONS = [
