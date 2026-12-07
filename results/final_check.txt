@@ -25,4 +25,7 @@ Remaining user deliverables:
 - Keep source code available if course staff request it.
 
 The local README.md requires a report. README.txt contains older source-submission instructions.
-Detailed current grading/report guidelines and instructor reference/hidden tests are not present in the repository.
+The performance table above uses earlier development configurations (Gshare 10 and Tournament 10:10:10).
+The report guideline was supplied on 2026-12-07 and requires Gshare 13 and Tournament 9:10:10.
+Use results/grading_comparison.* and results/guideline_check.txt for the current rubric-specific results.
+The exact class website report format/template and instructor reference tests have not been provided.

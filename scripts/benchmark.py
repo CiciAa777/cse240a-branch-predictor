@@ -2,7 +2,7 @@
 
 Windows/Docker: python scripts/benchmark.py --docker-image prodromou87/ucsd_cse240a
 Linux:         python3 scripts/benchmark.py
-Extra schemes: --scheme gshare:13 --scheme tournament:9:10:10
+Defaults follow the report guideline: Gshare 13, Tournament 9:10:10, and Custom.
 """
 
 import argparse
@@ -19,10 +19,10 @@ import time
 from check_correctness import PROJECT_ROOT, predictor_command
 
 
-DEFAULT_SCHEMES = ["gshare:10", "tournament:10:10:10", "custom"]
+DEFAULT_SCHEMES = ["gshare:13", "tournament:9:10:10", "custom"]
 FIELDS = [
     "trace", "scheme", "branches", "incorrect",
-    "misprediction_rate_pct", "elapsed_seconds", "trace_sha256",
+    "misprediction_rate_pct", "accuracy_pct", "elapsed_seconds", "trace_sha256",
 ]
 
 
@@ -57,7 +57,7 @@ def write_results(rows, output, summary, execution, binary_hash):
         writer.writeheader()
         for row in rows:
             formatted = dict(row)
-            for field in ("misprediction_rate_pct", "elapsed_seconds"):
+            for field in ("misprediction_rate_pct", "accuracy_pct", "elapsed_seconds"):
                 formatted[field] = "{:.6f}".format(row[field])
             writer.writerow(formatted)
 
@@ -70,23 +70,25 @@ def write_results(rows, output, summary, execution, binary_hash):
         "Each trace/configuration starts a fresh predictor process; verbose output is disabled.",
         "CSV trace SHA-256 values identify the original input files (compressed when .bz2).",
         "Rates are calculated from integer counts, rather than rounded simulator output.",
+        "Accuracy: 100 * (branches - incorrect) / branches = 100 - miss rate.",
         "Unweighted mean: arithmetic mean of the per-trace percentages.",
         "Branch-weighted rate: 100 * total incorrect / total branches.",
         "Elapsed seconds include process/container startup and input transport; decompression is excluded.",
         "These wall times are not measurements of CPU predictor latency.",
         "One run per trace/configuration; no warm-up or discarded branches.",
-        "", "Per-trace misprediction rates (%)",
-        "Trace | Branches | " + " | ".join(schemes),
     ]
-    for trace in traces:
-        trace_rows = [row for row in rows if row["trace"] == trace]
-        lines.append("{} | {} | {}".format(
-            trace, trace_rows[0]["branches"],
-            " | ".join("{:.3f}".format(row["misprediction_rate_pct"]) for row in trace_rows),
-        ))
+    for field, title in [("accuracy_pct", "Per-trace prediction accuracy (%)"),
+                         ("misprediction_rate_pct", "Per-trace misprediction rates (%)")]:
+        lines += ["", title, "Trace | Branches | " + " | ".join(schemes)]
+        for trace in traces:
+            trace_rows = [row for row in rows if row["trace"] == trace]
+            lines.append("{} | {} | {}".format(
+                trace, trace_rows[0]["branches"],
+                " | ".join("{:.3f}".format(row[field]) for row in trace_rows),
+            ))
     lines += [
         "", "Overall",
-        "Scheme | Mean miss % | Weighted miss % | Incorrect | Branches | Total elapsed seconds",
+        "Scheme | Mean accuracy % | Mean miss % | Weighted miss % | Incorrect | Branches | Total elapsed seconds",
     ]
     for scheme in schemes:
         selected = [row for row in rows if row["scheme"] == scheme]
@@ -94,9 +96,17 @@ def write_results(rows, output, summary, execution, binary_hash):
         incorrect = sum(row["incorrect"] for row in selected)
         mean = sum(row["misprediction_rate_pct"] for row in selected) / len(selected)
         elapsed = sum(row["elapsed_seconds"] for row in selected)
-        lines.append("{} | {:.3f} | {:.3f} | {} | {} | {:.3f}".format(
-            scheme, mean, 100 * incorrect / branches, incorrect, branches, elapsed,
+        lines.append("{} | {:.3f} | {:.3f} | {:.3f} | {} | {} | {:.3f}".format(
+            scheme, 100 - mean, mean, 100 * incorrect / branches, incorrect, branches, elapsed,
         ))
+    if "custom" in schemes:
+        lines += ["", "Per-trace wins (strictly fewer incorrect predictions)"]
+        for baseline in (scheme for scheme in schemes if scheme != "custom"):
+            wins = 0
+            for trace in traces:
+                pair = {row["scheme"]: row for row in rows if row["trace"] == trace}
+                wins += pair["custom"]["incorrect"] < pair[baseline]["incorrect"]
+            lines.append("Custom vs {}: {}/{} traces".format(baseline, wins, len(traces)))
     summary.parent.mkdir(parents=True, exist_ok=True)
     summary.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines[lines.index("Overall"):]), flush=True)
@@ -112,7 +122,7 @@ def main():
                         help="configuration without leading --; repeat for several configurations")
     parser.add_argument("--trace", action="append", type=Path,
                         help=".bz2 or uncompressed trace; repeat to select files")
-    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "results" / "comparison.csv")
+    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "results" / "grading_comparison.csv")
     parser.add_argument("--timeout", type=float, default=180, help="seconds per predictor run")
     args = parser.parse_args()
     if not math.isfinite(args.timeout) or args.timeout <= 0:
@@ -153,7 +163,8 @@ def main():
             elapsed = time.perf_counter() - start
             count, incorrect, rate = parse_statistics(result.stdout, branches)
             rows.append(dict(zip(FIELDS, [
-                path.name, scheme, count, incorrect, rate, elapsed, trace_hash,
+                path.name, scheme, count, incorrect, rate,
+                100 * (count - incorrect) / count, elapsed, trace_hash,
             ])))
             print("{} {}: {}/{} incorrect ({:.3f}%), {:.3f}s".format(
                 path.name, scheme, incorrect, count, rate, elapsed,

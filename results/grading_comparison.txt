@@ -1,0 +1,40 @@
+Branch Predictor Evaluation
+Execution: Docker image prodromou87/ucsd_cse240a
+Predictor binary SHA-256: a5abf3ca8955830c9589834a49f5e50cedf48958c88531628db0551f974177bb
+Each trace/configuration starts a fresh predictor process; verbose output is disabled.
+CSV trace SHA-256 values identify the original input files (compressed when .bz2).
+Rates are calculated from integer counts, rather than rounded simulator output.
+Accuracy: 100 * (branches - incorrect) / branches = 100 - miss rate.
+Unweighted mean: arithmetic mean of the per-trace percentages.
+Branch-weighted rate: 100 * total incorrect / total branches.
+Elapsed seconds include process/container startup and input transport; decompression is excluded.
+These wall times are not measurements of CPU predictor latency.
+One run per trace/configuration; no warm-up or discarded branches.
+
+Per-trace prediction accuracy (%)
+Trace | Branches | gshare:13 | tournament:9:10:10 | custom
+fp_1.bz2 | 1546797 | 99.175 | 99.009 | 99.189
+fp_2.bz2 | 2422049 | 98.322 | 96.754 | 99.780
+int_1.bz2 | 3771697 | 86.161 | 87.378 | 89.228
+int_2.bz2 | 3755315 | 99.580 | 99.574 | 99.723
+mm_1.bz2 | 3014850 | 93.304 | 97.419 | 98.640
+mm_2.bz2 | 2563897 | 89.862 | 91.517 | 93.284
+
+Per-trace misprediction rates (%)
+Trace | Branches | gshare:13 | tournament:9:10:10 | custom
+fp_1.bz2 | 1546797 | 0.825 | 0.991 | 0.811
+fp_2.bz2 | 2422049 | 1.678 | 3.246 | 0.220
+int_1.bz2 | 3771697 | 13.839 | 12.622 | 10.772
+int_2.bz2 | 3755315 | 0.420 | 0.426 | 0.277
+mm_1.bz2 | 3014850 | 6.696 | 2.581 | 1.360
+mm_2.bz2 | 2563897 | 10.138 | 8.483 | 6.716
+
+Overall
+Scheme | Mean accuracy % | Mean miss % | Weighted miss % | Incorrect | Branches | Total elapsed seconds
+gshare:13 | 94.401 | 5.599 | 6.167 | 1052940 | 17074605 | 8.672
+tournament:9:10:10 | 95.275 | 4.725 | 5.161 | 881304 | 17074605 | 8.607
+custom | 96.641 | 3.359 | 3.794 | 647752 | 17074605 | 8.766
+
+Per-trace wins (strictly fewer incorrect predictions)
+Custom vs gshare:13: 6/6 traces
+Custom vs tournament:9:10:10: 6/6 traces

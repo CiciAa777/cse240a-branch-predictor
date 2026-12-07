@@ -1,0 +1,49 @@
+CSE 240A Report Guideline Compliance Check
+Source: report guideline supplied by the user on 2026-12-07.
+
+Verdict: the implemented Custom predictor meets the supplied per-trace performance and memory conditions.
+The complete project submission still requires the 4-6 page report and Gradescope submission.
+
+Implementation checks (50-point rubric section):
+- Gshare (10 points): implemented; local correctness checks pass. Instructor reference grading is unavailable.
+- Tournament (10 points): implemented; local correctness checks pass. Instructor reference grading is unavailable.
+- Custom vs Gshare 13 (15-point condition): strictly fewer mistakes on 6/6 supplied traces.
+- Custom vs Tournament 9:10:10 (15-point condition): strictly fewer mistakes on 6/6 supplied traces.
+- Custom memory: 65568 bits / 8196 bytes, below 65792 bits / 8224 bytes (224 bits spare).
+- Build: clean GCC 5.4.0 C99 build in the course Docker image.
+- Tests: 29 local correctness/configuration checks and sanitizer-backed Custom state checks pass.
+
+Accuracy (%) = 100 * (branches - incorrect) / branches; higher is better.
+Per-trace wins use exact error counts, including cases with small margins.
+Trace | Gshare 13 | Tournament 9:10:10 | Custom
+fp_1.bz2 | 99.175 | 99.009 | 99.189
+fp_2.bz2 | 98.322 | 96.754 | 99.780
+int_1.bz2 | 86.161 | 87.378 | 89.228
+int_2.bz2 | 99.580 | 99.574 | 99.723
+mm_1.bz2 | 93.304 | 97.419 | 98.640
+mm_2.bz2 | 89.862 | 91.517 | 93.284
+Unweighted mean | 94.401 | 95.275 | 96.641
+
+Custom storage calculation:
+8192 packed global counters * 2 bits = 16384 bits.
+2048 local histories * full 16-bit C elements = 32768 bits.
+4096 packed local counters * 2 bits = 8192 bits.
+4096 packed chooser counters * 2 bits = 8192 bits.
+One full 32-bit global-history element = 32 bits.
+Total sizeof(Custom state), including padding: 65568 bits.
+
+Report checks (50-point rubric section): NOT YET COMPLETE.
+- No final report document is present in this repository.
+- Prepare 4-6 pages using the class website format; the exact template/format was not supplied.
+- Introduction: motivation, working, pros/cons, current trends, and project overview.
+- Implementation: Gshare, Tournament, and Custom; working, pros/cons, and historical evolution for each.
+- Observation: the required per-trace accuracy table, comparative study, conclusions, and explanations.
+- Results and Conclusion: final results, interpretation, and a summary of the whole project.
+- References: cite all sources used.
+- Include the complete Custom memory calculation in the report.
+- Review and submit the report on Gradescope.
+
+Use results/grading_comparison.csv and results/grading_comparison.txt for the report.
+Earlier results/comparison.* files use Gshare 10 and Tournament 10:10:10, which are development configurations.
+They do not establish compliance with the newly supplied grading baselines.
+This audit establishes the measured conditions; the course staff determine the final grade.
